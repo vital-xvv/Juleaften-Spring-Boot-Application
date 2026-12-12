@@ -10,6 +10,7 @@ This repository is the **REST API**. A separate Vue 3 + Vite SPA (default `http:
 - Tracks companionship type (single, couple, family, friends, mixed) and companion count.
 - Fills seats from registered visits; extra sign-ups go on a **waiting** list when capacity is reached.
 - Creates local accounts on first registration, emails a generated password plus a 24-hour verification link, and activates the account after the guest confirms email.
+- Sends one reminder email when an event enters the five-hour-before-start window, to verified active users whose visit is `REGISTERED`.
 - Lets guests sign in with email/password or Google (OIDC).
 - Issues an HTTP-only JWT cookie (`ACCESS_TOKEN`) for subsequent API calls.
 - Lets administrators create new events.
@@ -32,7 +33,8 @@ Vue SPA (Vite :5173)  ──CORS + cookies──►  Spring Boot API
 3. New local users get a generated password (BCrypt-hashed), `verified=false` / `active=false`, and a hashed email-verification token (24h).
 4. Thymeleaf renders `email_templates/email_verify.html`. Spring Mail sends it via Gmail SMTP. The link points at `{CLIENT_URL_BASE}/verify-email?token=…`.
 5. `POST /profiles/verify` consumes the token, activates the account, and sets the JWT cookie.
-6. Visit status is `REGISTERED` while the event still has seats, otherwise `WAITING`. Seat usage is registered visits plus companion counts.
+6. Event creation accepts an optional `eventStartsAt` ISO-8601 offset date-time. The scheduler checks every minute and sends one reminder to verified, active profiles with a `REGISTERED` visit once the event is within five hours of starting.
+7. Visit status is `REGISTERED` while the event still has seats, otherwise `WAITING`. Seat usage is registered visits plus companion counts.
 
 A guest can only have **one visit per event**. Duplicate registrations are ignored.
 
@@ -60,7 +62,7 @@ Profiles start with role `USER`. Creating events (`POST /events`) requires `ADMI
 
 | Entity | Role |
 |---|---|
-| **Event** | Named gathering with capacity. Unique name. |
+| **Event** | Named gathering with capacity, optional start time, and one-time reminder tracking. Unique name. |
 | **User** | Person (first name, last name, unique email). |
 | **UserProfile** | Credentials, roles, verification, signup method (`LOCAL` / `GOOGLE`). Implements Spring `UserDetails`. |
 | **Visit** | One registration of a profile for an event, plus companionship, companion count, note, and status. |
@@ -113,6 +115,8 @@ Layout is a typical Spring layered app: controllers → services → JPA reposit
   `http://localhost:8080/login/oauth2/code/google` (adjust host/port in production)
 
 ## Configuration
+
+Reminder messages use an HTML template matching the existing Juleaften email style and include a plain-text alternative. A template cannot guarantee inbox placement; configure the sending domain/provider with SPF, DKIM, and DMARC, and use a verified sender address for production.
 
 Secrets belong in the environment, not in Git. Production settings are placeholders in `src/main/resources/application.yml`.
 

@@ -43,4 +43,24 @@ public class EmailNotificationService {
             LOGGER.error("Error while sending email to {}", to, e);
         }
     }
+
+    public void sendHtmlAndTextMessage(String to, String subject, String textContent, String htmlContent) {
+        MimeMessage mimeMailMessage = mailSender.createMimeMessage();
+        try {
+            MimeMessageHelper messageHelper = new MimeMessageHelper(
+                    mimeMailMessage, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, StandardCharsets.UTF_8.name());
+
+            messageHelper.setFrom(emailConfig.getFrom());
+            messageHelper.setTo(to);
+            messageHelper.setSubject(subject);
+            messageHelper.setText(textContent, htmlContent);
+
+            mailSender.send(mimeMailMessage);
+
+            LOGGER.info("Email sent to {}", to);
+        } catch (MessagingException e) {
+            LOGGER.error("Error while sending email to {}", to, e);
+            throw new IllegalStateException("Error while creating email for " + to, e);
+        }
+    }
 }

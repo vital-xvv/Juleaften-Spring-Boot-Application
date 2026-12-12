@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Temporal;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Entity
@@ -23,4 +25,9 @@ public class Event {
     @OneToMany(mappedBy = "event")
     @JsonIgnore
     private List<Visit> visit;
+    @Temporal
+    private OffsetDateTime registrationEndsAt;
+    @Temporal
+    private OffsetDateTime eventStartsAt;
+    private boolean preEventReminderSent;
 }

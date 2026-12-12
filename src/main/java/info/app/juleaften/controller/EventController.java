@@ -39,6 +39,7 @@ public class EventController {
         event.setName(requestBody.name());
         event.setDescription(requestBody.description());
         event.setCapacity(requestBody.capacity());
+        event.setEventStartsAt(requestBody.eventStartsAt());
         eventRepository.save(event);
         return ResponseEntity.ok(new ApiResponse<>("Event created successfully", event));
     }

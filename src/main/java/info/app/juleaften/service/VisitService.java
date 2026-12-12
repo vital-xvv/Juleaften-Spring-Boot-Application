@@ -5,6 +5,7 @@ import info.app.juleaften.dto.response.EventStatistics;
 import info.app.juleaften.dto.response.VisitInfoResponse;
 import info.app.juleaften.exception.exceptions.IllegalCompanionshipNumberException;
 import info.app.juleaften.exception.exceptions.RegistrationAlreadyExistsException;
+import info.app.juleaften.exception.exceptions.RegistrationExpiredException;
 import info.app.juleaften.exception.exceptions.VisitNotFoundException;
 import info.app.juleaften.model.Visit;
 import info.app.juleaften.model.Event;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,11 +29,11 @@ import java.util.Optional;
 public class VisitService {
     private final VisitRepository visitRepository;
     private final EventRepository eventRepository;
+    private final EventService eventService;
     private final UserProfileService userProfileService;
     private final SecurityService securityService;
 
     private final static Logger LOGGER = LoggerFactory.getLogger(VisitService.class);
-    private final EventService eventService;
 
     public VisitService(VisitRepository visitRepository,
                         EventRepository eventRepository,
@@ -49,6 +51,11 @@ public class VisitService {
         if (event.isEmpty() || !isCompanionshipValid(request.companionship(), request.companionCount())) {
             LOGGER.debug("Event or companionship not found for event name \"{}\" or companionCount {} is wrong", request.companionCount(), request.eventName());
             throw new IllegalCompanionshipNumberException(request.companionship(), request.companionCount());
+        }
+
+        if (event.get().getRegistrationEndsAt().isAfter(OffsetDateTime.now())) {
+            LOGGER.debug("Event {} registration is closed", request.eventName());
+            throw new RegistrationExpiredException(event.get());
         }
 
         Optional<UserProfile> userProfile = Optional.empty();
@@ -76,11 +83,11 @@ public class VisitService {
         visit.setUserProfile(userProfile.get());
         visit.setNote(request.note());
         visit.setCreatedAt(LocalDateTime.now());
-        visit.setStatus(resolveVisitStatus(userProfile.get(), request.eventName()));
+        visit.setStatus(resolveVisitStatus(request.eventName()));
         visitRepository.save(visit);
     }
 
-    private VisitStatus resolveVisitStatus(UserProfile userProfile, String eventName) {
+    private VisitStatus resolveVisitStatus(String eventName) {
         EventStatistics eventStatistics = eventService.getEventStatistics(eventName);
         if (eventStatistics.isFull()) {
             return VisitStatus.WAITING;
@@ -93,7 +100,7 @@ public class VisitService {
     public void updateVisitStatusByUserProfile(UserProfile userProfile) {
         List<Visit> visitList = visitRepository.findVisitByUserProfile_User_EmailAndStatusNotOrderByIdAscCreatedAtAsc(userProfile.getUsername(), VisitStatus.REGISTERED);
         visitList.forEach(visit -> {
-            visit.setStatus(resolveVisitStatus(userProfile, visit.getEvent().getName()));
+            visit.setStatus(resolveVisitStatus(visit.getEvent().getName()));
             visitRepository.save(visit);
         });
         LOGGER.info("Visits' statuses for user {} has been updated", userProfile.getUsername());
