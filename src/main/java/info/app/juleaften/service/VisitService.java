@@ -53,7 +53,7 @@ public class VisitService {
             throw new IllegalCompanionshipNumberException(request.companionship(), request.companionCount());
         }
 
-        if (event.get().getRegistrationEndsAt().isAfter(OffsetDateTime.now())) {
+        if (OffsetDateTime.now().isAfter(event.get().getRegistrationEndsAt())) {
             LOGGER.debug("Event {} registration is closed", request.eventName());
             throw new RegistrationExpiredException(event.get());
         }
